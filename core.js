@@ -108,6 +108,7 @@ const PENS={
  pencil:{n:'연필',d:2.6,min:1,max:10},marker:{n:'마커',d:9,min:3,max:30},callig:{n:'캘리그래피',d:6,min:2,max:24},
  crayon:{n:'크레용',d:9,min:3,max:30},water:{n:'수채붓',d:16,min:6,max:50},hi:{n:'형광펜',d:18,min:8,max:60}
 };
+const APP_VER='2026.12.07-c';
 const S={pen:'fountain',penColor:'#111111',hiColor:'#ffe600',sizes:{},shape:'rect',shapeW:3,fill:false,erMode:'stroke',erSize:26,erBack:false,
  textSize:24,bold:false,italic:false,al:0,tapeColor:'#ffd54f',lassoMode:'free',snapShape:true,straightHi:false,presets:[],finger:true,review:false,tpl:null,lastBackup:0,penSeen:false};
 for(const k in PENS)S.sizes[k]=PENS[k].d;

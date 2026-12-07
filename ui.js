@@ -33,6 +33,7 @@ async function hashPw(pw,salt){try{const b=await crypto.subtle.digest('SHA-256',
 
 /* ---------- 색 / 도구 상태 ---------- */
 const curColor=()=>tool==='pen'&&S.pen==='hi'?S.hiColor:S.penColor;
+const penCol=k=>k==='hi'?S.hiColor:((S.pc&&S.pc[k])||S.penColor);
 function setColor(c){
   if(sel.length&&tool==='lasso'){pushUndo();sel.forEach(i=>{if(i.k!=='im')i.c=c;});changed();}
   if(tool==='tape')S.tapeColor=c;else if(tool==='pen'&&S.pen==='hi')S.hiColor=c;else{S.penColor=c;if(tool==='pen'){S.pc=S.pc||{};S.pc[S.pen]=c;}}
@@ -52,7 +53,7 @@ function buildSub(){
   if(!doc||doc.type==='tx'||$('ed').hidden){s.hidden=true;return;}s.hidden=false;
   let g=G(s);uBtn=B(g,ic('undo',22),'','실행 취소',undo);rBtn=B(g,ic('redo',22),'','다시 실행',redo);
   if(tool==='pen'){
-    g=G(s);for(const k in PENS)B(g,ic(k,22),'pk'+(S.pen===k?' on':''),PENS[k].n,()=>{setPen(k);buildSub();updateUI();});
+    g=G(s);for(const k in PENS)B(g,`<span style="color:${penCol(k)}">${ic(k,22)}</span>`,'pk'+(S.pen===k?' on':''),PENS[k].n,()=>{setPen(k);buildSub();updateUI();});
     g=G(s);const P0=PENS[S.pen];slider(g,P0.min,P0.max,S.sizes[S.pen],v=>{S.sizes[S.pen]=v;saveSet();});
     colorGroup(s);
     g=G(s);S.presets.forEach((pr,i)=>{const b=B(g,`<span style="color:${pr.c}">${ic(pr.pen,22)}</span>`,'','프리셋 (두 번 누르면 삭제)',()=>{setPen(pr.pen);if(pr.pen==='hi')S.hiColor=pr.c;else{S.penColor=pr.c;S.pc[pr.pen]=pr.c;}S.sizes[pr.pen]=pr.w;saveSet();buildSub();updateUI();});b.ondblclick=()=>{S.presets.splice(i,1);saveSet();buildSub();};});
@@ -596,7 +597,7 @@ function buildLibHead(){
   const q=document.createElement('input');q.id='lq';q.placeholder='검색 (제목·글·인식된 손글씨)';q.oninput=()=>{clearTimeout(q.t);q.t=setTimeout(renderLib,250);};h.appendChild(q);
   const nw=document.createElement('button');nw.className='pill pri';nw.innerHTML=ic('plus',18)+'새로 만들기';nw.onclick=()=>popup(nw,el=>{
     menuItem(el,'notebook','노트 · 화이트보드 · 문서 · 플래너',()=>askNew());menuItem(el,'folderplus','새 폴더',async()=>{const n=await askText('폴더 이름','새 폴더','만들기');if(n){await DB.put({id:uid(),type:'folder',title:n,color:Math.floor(Math.random()*COVERS.length),parent:libFolder,created:Date.now(),updated:Date.now()});renderLib();}});
-    menuItem(el,'doc','PDF 가져오기(문제집·교재)',()=>$('fPdf').click());menuItem(el,'upload','전체 백업 저장',()=>exportAll());menuItem(el,'upload','백업 파일 불러오기',()=>$('fBak').click());menuItem(el,'upload','백업으로 교체',()=>replaceFromBackup());});h.appendChild(nw);
+    menuItem(el,'doc','PDF 가져오기(문제집·교재)',()=>$('fPdf').click());menuItem(el,'upload','전체 백업 저장',()=>exportAll());menuItem(el,'upload','백업 파일 불러오기',()=>$('fBak').click());menuItem(el,'upload','백업으로 교체',()=>replaceFromBackup());{const v=document.createElement('div');v.style.cssText='padding:8px 14px;font-size:11px;opacity:.5';v.textContent='버전 '+APP_VER;el.appendChild(v);}});h.appendChild(nw);
 }
 function askNew(){
   let type='nb',cv=0,land=false;
@@ -643,7 +644,8 @@ $('fPdf').onchange=async e=>{
 };
 
 /* ---------- 시작 ---------- */
-async function initApp(){if(innerWidth<760){const l=$('lside');if(l)l.classList.add('hide');}
+async function initApp(){const vi=$('verInfo');if(vi)vi.textContent='Badnotes v'+APP_VER;
+  if(innerWidth<760){const l=$('lside');if(l)l.classList.add('hide');}
   buildLibHead();
   await DB.open();
   if(!DB.db)setTimeout(()=>toast('이 환경에서는 저장이 유지되지 않을 수 있어요',3500),900);
