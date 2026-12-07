@@ -456,6 +456,14 @@ function redraw(){
   if(!doc||doc.type==='tx'||!P)return;
   if(P.gb){P.gb=null;bg.style.transform=fg.style.transform='';}
   const p=page(),dpr=P.dpr,vw=P.vw,vh=P.vh;
+  // 필기 중에는 이미 쓴 내용을 캐시해 두고 새 획만 다시 그림 (글씨가 많아도 끊기지 않게)
+  const drawing=!!(act&&act.type==='draw'&&cur&&!P.zw.on),dkey=cam.x+','+cam.y+','+cam.z+','+vw+','+vh+','+pi+','+p.items.length+','+fg.width+','+fg.height;
+  if(drawing&&P.dc&&P.dk===dkey){
+    fctx.setTransform(1,0,0,1,0,0);fctx.clearRect(0,0,fg.width,fg.height);fctx.drawImage(P.dc,0,0);
+    fctx.setTransform(dpr*cam.z,0,0,dpr*cam.z,dpr*cam.x,dpr*cam.y);
+    fctx.save();if(!p.inf){fctx.beginPath();fctx.rect(0,0,p.w,p.h);fctx.clip();}
+    drawItem(fctx,cur);fctx.restore();overlay(fctx);return;
+  }
   // 배경
   P.vp.style.background=p.inf?'#fff':'#15181c';   // 캔버스 가장자리가 보이지 않게 배경은 컨테이너가 담당
   bctx.setTransform(1,0,0,1,0,0);bctx.clearRect(0,0,bg.width,bg.height);
@@ -470,6 +478,12 @@ function redraw(){
   drawItems(fctx,p);if(cur)drawItem(fctx,cur);fctx.restore();
   overlay(fctx);
   if(P.zw.on)drawZw();
+  if(drawing&&(P.dk!==dkey||!P.dc)){ // 필기용 캐시 생성 (획 시작 때 한 번)
+    const cv=P.dc||(P.dc=document.createElement('canvas'));if(cv.width!==fg.width||cv.height!==fg.height){cv.width=fg.width;cv.height=fg.height;}
+    const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);
+    c.setTransform(dpr*cam.z,0,0,dpr*cam.z,dpr*cam.x,dpr*cam.y);c.save();if(!p.inf){c.beginPath();c.rect(0,0,p.w,p.h);c.clip();}
+    drawItems(c,p);c.restore();P.dk=dkey;
+  }
 }
 function overlay(c){
   const z=cam.z;
@@ -584,7 +598,7 @@ function onDown(e,cv,pane,map,isZ){
   const[x,y]=map(e),id=e.pointerId,pr=e.pointerType==='pen'?(e.pressure||.5):.55;
   act=null;
   switch(tool){
-    case 'pen':{sel=[];const hi=S.pen==='hi';
+    case 'pen':{sel=[];P.dk=null;const hi=S.pen==='hi';
       cur={id:uid(),k:'s',t:S.pen,c:hi?S.hiColor:S.penColor,w:S.sizes[S.pen],p:[[x,y,pr]],ly:curLayer,seed:(Math.random()*1e9)|0};
       if(hi&&S.straightHi)cur.straight=true;if(recState)cur.rc={id:recState.id,t:Date.now()-recState.t0};
       act={type:'draw',id,map,isZ};scheduleHold();break;}
@@ -662,7 +676,7 @@ function onUp(e){
   if(pinch){if(touches.size<2){pinch=null;gEnd();}positionSbar();if(typeof updateUI==='function')updateUI();return;}
   if(!act||e.pointerId!==act.id)return;
   clearTimeout(holdT);
-  const a=act;act=null;guides=[];let dirty=false;
+  const a=act;act=null;guides=[];let dirty=false;P.dk=null;
   if(a.type==='pan'){const dx=e.clientX-a.sx,dy=e.clientY-a.sy;
     if(canFlip()&&Date.now()-a.t0<700&&Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6){const n=pi+(dx<0?1:-1);if(n>=0&&n<doc.pages.length)goPage(n);else{toast(dx<0?'마지막 페이지예요':'첫 페이지예요');gEnd();}return;}
     if(performance.now()-(a.lt||0)<90&&Math.hypot(a.vx||0,a.vy||0)>.3)startGlide(canFlip()?0:a.vx*.5,a.vy*.5);else gEnd();return;}
