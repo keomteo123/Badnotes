@@ -449,7 +449,8 @@ function redraw(){
   if(P.gb){P.gb=null;bg.style.transform=fg.style.transform='';}
   const p=page(),dpr=P.dpr,vw=P.vw,vh=P.vh;
   // 배경
-  bctx.setTransform(1,0,0,1,0,0);bctx.fillStyle=p.inf?'#fff':'#15181c';bctx.fillRect(0,0,bg.width,bg.height);
+  P.vp.style.background=p.inf?'#fff':'#15181c';   // 캔버스 가장자리가 보이지 않게 배경은 컨테이너가 담당
+  bctx.setTransform(1,0,0,1,0,0);bctx.clearRect(0,0,bg.width,bg.height);
   bctx.setTransform(dpr,0,0,dpr,0,0);
   if(p.inf)drawDots(bctx,vw,vh);
   bctx.setTransform(dpr*cam.z,0,0,dpr*cam.z,dpr*cam.x,dpr*cam.y);
