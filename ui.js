@@ -327,7 +327,14 @@ function popExport(anchor){
     if(doc.type!=='tx'){menuItem(el,'image','현재 페이지 PNG',()=>exportPng());menuItem(el,'doc','전체 PDF',()=>exportPdf());}
     else menuItem(el,'doc','텍스트 문서 HTML',()=>exportTxHtml());
     menuItem(el,'download','백업 파일(.json)',()=>exportBackup(doc));
+    menuItem(el,'search','입력 진단 보기',()=>showDbg());
   });
+}
+function showDbg(){
+  const info='버전 '+APP_VER+' | 손가락필기 '+(S.finger?'켬':'끔')+' | 펜감지 '+S.penSeen+' | act='+(act?act.type:'-')+' pinch='+!!pinch+' touches='+touches.size;
+  const b=modal(`<h3>입력 진단</h3><p style="font-size:12px;opacity:.7;margin:4px 0 8px">${esc(info)}</p><pre id="dbgp" style="max-height:48vh;overflow:auto;font-size:11px;line-height:1.5;background:#0003;padding:8px;border-radius:8px;white-space:pre-wrap">${esc(DBG.slice(-70).join('\n'))}</pre><div class="mrow"><button class="pill" id="dbc">닫기</button><button class="pill pri" id="dbk">복사</button></div>`);
+  b.querySelector('#dbc').onclick=closeModal;b.querySelector('#dbk').onclick=()=>{try{navigator.clipboard.writeText(info+'\n'+DBG.join('\n'));toast('복사했어요');}catch(_){toast('복사 실패');}};
+  const p=b.querySelector('#dbgp');p.scrollTop=p.scrollHeight;
 }
 async function saveFile(name,blob){
   let dl=null;try{if(window.claude&&window.claude.use)dl=await window.claude.use('downloads');}catch(e){}
@@ -644,7 +651,7 @@ $('fPdf').onchange=async e=>{
 };
 
 /* ---------- 시작 ---------- */
-async function initApp(){const vi=$('verInfo');if(vi)vi.textContent='Badnotes v'+APP_VER;
+async function initApp(){const vi=$('verInfo');if(vi){vi.textContent='Badnotes v'+APP_VER;vi.onclick=()=>showDbg();}
   if(innerWidth<760){const l=$('lside');if(l)l.classList.add('hide');}
   buildLibHead();
   await DB.open();

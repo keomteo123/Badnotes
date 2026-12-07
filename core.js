@@ -109,7 +109,7 @@ const PENS={
  pencil:{n:'연필',d:2.6,min:1,max:10},marker:{n:'마커',d:9,min:3,max:30},callig:{n:'캘리그래피',d:6,min:2,max:24},
  crayon:{n:'크레용',d:9,min:3,max:30},water:{n:'수채붓',d:16,min:6,max:50},hi:{n:'형광펜',d:18,min:8,max:60}
 };
-const APP_VER='2026.12.07-f';
+const APP_VER='2026.12.07-g';
 const S={pen:'fountain',penColor:'#111111',hiColor:'#ffe600',sizes:{},shape:'rect',shapeW:3,fill:false,erMode:'stroke',erSize:26,erBack:false,
  textSize:24,bold:false,italic:false,al:0,tapeColor:'#ffd54f',lassoMode:'free',snapShape:true,straightHi:false,presets:[],finger:true,review:false,tpl:null,lastBackup:0,penSeen:false};
 for(const k in PENS)S.sizes[k]=PENS[k].d;
@@ -548,9 +548,9 @@ function eraseAt(x,y,a){
 /* ---------- 입력 ---------- */
 let holdT=0,recState=null;
 function bindInput(cv,pane,map,isZ){
-  cv.addEventListener('pointerdown',e=>onDown(e,cv,pane,map,isZ));
+  cv.addEventListener('pointerdown',e=>{dbg('↓ '+dbgE(e)+(act?' ⚠act='+act.type+'#'+act.id:'')+(pinch?' ⚠pinch':''));onDown(e,cv,pane,map,isZ);dbg('  → '+(act?'act='+act.type:'act없음(무시됨)')+' tool='+tool);});
   cv.addEventListener('pointermove',e=>onMove(e));
-  cv.addEventListener('pointerup',onUp);cv.addEventListener('pointercancel',onUp);
+  cv.addEventListener('pointerup',e=>{dbg('↑ '+dbgE(e)+(act?'':' (act없음)'));onUp(e);});cv.addEventListener('pointercancel',e=>{dbg('✕cancel '+dbgE(e));onUp(e);});
   cv.addEventListener('contextmenu',e=>e.preventDefault());
   if(!isZ)cv.addEventListener('wheel',e=>{activate(pane);e.preventDefault();
     if(e.ctrlKey||e.metaKey)zoomAt(cam.z*(e.deltaY<0?1.1:1/1.1),e.clientX,e.clientY);
@@ -578,11 +578,13 @@ function startGlide(vx,vy){ // 약간만 미끄러짐: 다시 그리지 않고 �
   glide=requestAnimationFrame(step);
 }
 window.addEventListener('pointerup',e=>{if(act&&e.pointerId===act.id)onUp(e);},true);window.addEventListener('pointercancel',e=>{if(act&&e.pointerId===act.id)onUp(e);},true);
+const DBG=[];function dbg(s){DBG.push((performance.now()/1000).toFixed(2)+' '+s);if(DBG.length>120)DBG.shift();}
+const dbgE=e=>e.pointerType+'#'+e.pointerId+' p'+(+e.pressure).toFixed(2)+' b'+e.buttons+' ('+Math.round(e.clientX)+','+Math.round(e.clientY)+')';
 function cap(cv,e){try{cv.setPointerCapture(e.pointerId);}catch(_){}}
 function canFlip(){const p=page();return !!p&&!p.inf&&p.w*cam.z<=P.vw+3;}
 function penActive(){const dt=Date.now()-lastPen;return(penDown&&dt<10000)||dt<700;}
 function onDown(e,cv,pane,map,isZ){
-  if(e.pointerType==='touch'&&!isZ&&penActive())return;   // 손바닥: 아무 것도 건드리지 않고 무시
+  if(e.pointerType==='touch'&&!isZ&&penActive()){dbg('  손바닥 무시');return;}   // 손바닥: 아무 것도 건드리지 않고 무시
   // 이전 획의 pointerup이 유실돼 act가 남아 있으면 다음 필기가 통째로 무시되므로, 새 펜 입력이 항상 우선
   if(act&&(e.pointerType==='pen'||(act.id!==e.pointerId&&act.type==='pan'&&!touches.has(act.id)))){
     clearTimeout(holdT);if(act.type==='draw'&&cur&&cur.p&&cur.p.length>1){pushUndo();items().push(cur);changed();}
@@ -601,7 +603,7 @@ function onDown(e,cv,pane,map,isZ){
       pinch={d0:Math.hypot(t[0][0]-t[1][0],t[0][1]-t[1][1])||1,z0:cam.z,wx:(cx-r.left-cam.x)/cam.z,wy:(cy-r.top-cam.y)/cam.z};e.preventDefault();redraw();return;}
     if(!S.finger&&tool!=='hand'){act={type:'pan',id:e.pointerId,lx:e.clientX,ly:e.clientY,sx:e.clientX,sy:e.clientY,t0:Date.now()};cap(cv,e);return;}
   }
-  if(act||pinch)return;
+  if(act||pinch){dbg('  ❌ 입력 거부: act='+(act&&act.type)+' pinch='+!!pinch);return;}
   e.preventDefault();cap(cv,e);
   const[x,y]=map(e),id=e.pointerId,pr=e.pointerType==='pen'?(e.pressure||.5):.55;
   act=null;
@@ -656,6 +658,7 @@ function onMove(e){
         if(act.snapK==='line'){let bx=x,by=y;const a0=cur.a,ang=Math.atan2(by-a0[1],bx-a0[0]),st=Math.PI/12,sn=Math.round(ang/st)*st;if(Math.abs(ang-sn)<.05){const d=Math.hypot(bx-a0[0],by-a0[1]);bx=a0[0]+d*Math.cos(sn);by=a0[1]+d*Math.sin(sn);}cur.b=[bx,by];}
         else if(act.snapK==='circle'&&act.cen){const r=Math.max(4,Math.hypot(x-act.cen[0],y-act.cen[1]));cur.a=[act.cen[0]-r,act.cen[1]-r];cur.b=[act.cen[0]+r,act.cen[1]+r];}
         break;}
+      if(cur.p.length===1)dbg('  첫 이동 '+dbgE(ev));
       const l=cur.p[cur.p.length-1];if(Math.hypot(x-l[0],y-l[1])>=.6/z){cur.p.push([x,y,pr]);if(!act.hp||Math.hypot(x-act.hp[0],y-act.hp[1])>4/z){act.hp=[x,y];scheduleHold();}}break;}
       case 'erase':eraseAt(x,y,act);break;
       case 'shape':{cur=Object.assign(shapeItem(S.shape,cur._a,[x,y]),{id:cur.id,_a:cur._a});break;}
