@@ -536,12 +536,13 @@ function zoomBy(f){const r=fg.getBoundingClientRect();zoomAt(cam.z*f,r.left+P.vw
 /* 이동·확대 중에는 다시 그리지 않고 캔버스를 CSS 로 밀기만 한다 (손을 떼면 한 번만 그림) */
 let inertia=0;
 function gBegin(){if(P&&!P.gb)P.gb={x:cam.x,y:cam.y,z:cam.z};}
-function gApply(){if(!P)return;gBegin();const b=P.gb,s=cam.z/b.z,tx=cam.x-s*b.x,ty=cam.y-s*b.y;bg.style.transformOrigin=fg.style.transformOrigin='0 0';bg.style.transform=fg.style.transform=`translate(${tx}px,${ty}px) scale(${s})`;}
+function gApply(){if(!P)return;gBegin();const pn=P;if(!pn.gt2)pn.gt2=setTimeout(()=>{pn.gt2=0;if(pn.gb)withPane(pn,redraw);},100); // 이동 중에도 0.1초마다 새로 그려 빈 곳을 채움
+  const b=P.gb,s=cam.z/b.z,tx=cam.x-s*b.x,ty=cam.y-s*b.y;bg.style.transformOrigin=fg.style.transformOrigin='0 0';bg.style.transform=fg.style.transform=`translate(${tx}px,${ty}px) scale(${s})`;}
 function gEnd(){if(P&&P.gb){redraw();}}
 function cancelInertia(){if(inertia){cancelAnimationFrame(inertia);inertia=0;if(P)gEnd();}}
 function startInertia(vx,vy){
   const pane=P;cancelInertia();let last=performance.now();
-  const step=t=>{const dt=Math.min(32,t-last);last=t;const k=Math.pow(.945,dt/16);vx*=k;vy*=k;
+  const step=t=>{const dt=Math.min(32,t-last);last=t;const k=Math.pow(.925,dt/16);vx*=k;vy*=k;
     withPane(pane,()=>{const p=page();if(!canFlip())cam.x+=vx*dt;cam.y+=vy*dt;
       if(p&&!p.inf){const top=-(p.h*cam.z-90),bot=P.vh-90;if(cam.y<top){cam.y=top;vy=0;}if(cam.y>bot){cam.y=bot;vy=0;}}
       gApply();positionSbar();});
