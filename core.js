@@ -454,7 +454,7 @@ function redraw(){
   bctx.setTransform(dpr,0,0,dpr,0,0);
   if(p.inf)drawDots(bctx,vw,vh);
   bctx.setTransform(dpr*cam.z,0,0,dpr*cam.z,dpr*cam.x,dpr*cam.y);
-  if(!p.inf){bctx.save();bctx.shadowColor='#000b';bctx.shadowBlur=26*cam.z;bctx.fillStyle='#fff';bctx.fillRect(0,0,p.w,p.h);bctx.restore();drawTemplate(bctx,p);}
+  if(!p.inf){bctx.fillStyle='rgba(0,0,0,.16)';for(let k=1;k<=5;k++){const e=k*5/cam.z;bctx.fillRect(-e,-e*.4,p.w+e*2,p.h+e*2.2);}bctx.fillStyle='#fff';bctx.fillRect(0,0,p.w,p.h);drawTemplate(bctx,p);}
   // 전경
   fctx.setTransform(1,0,0,1,0,0);fctx.clearRect(0,0,fg.width,fg.height);
   fctx.setTransform(dpr*cam.z,0,0,dpr*cam.z,dpr*cam.x,dpr*cam.y);
@@ -537,7 +537,7 @@ function zoomBy(f){const r=fg.getBoundingClientRect();zoomAt(cam.z*f,r.left+P.vw
 /* 이동·확대 중에는 다시 그리지 않고 캔버스를 CSS 로 밀기만 한다 (손을 떼면 한 번만 그림) */
 let inertia=0;
 function gBegin(){if(P&&!P.gb)P.gb={x:cam.x,y:cam.y,z:cam.z};}
-function gApply(noTimer){if(!P)return;gBegin();const pn=P;if(!noTimer&&!pn.gt2)pn.gt2=setTimeout(()=>{pn.gt2=0;if(pn.gb)withPane(pn,redraw);},100); // 이동 중에도 0.1초마다 새로 그려 빈 곳을 채움
+function gApply(noTimer){if(!P)return;gBegin();const pn=P;if(!noTimer){clearTimeout(pn.gt2);pn.gt2=setTimeout(()=>{pn.gt2=0;if(pn.gb)withPane(pn,redraw);},120);} // 손이 잠깐 멈추면 한 번 새로 그림
   const b=P.gb,s=cam.z/b.z,tx=cam.x-s*b.x,ty=cam.y-s*b.y;bg.style.transformOrigin=fg.style.transformOrigin='0 0';bg.style.transform=fg.style.transform=`translate(${tx}px,${ty}px) scale(${s})`;}
 function gEnd(){if(P&&P.gb){redraw();}}
 function cancelInertia(){}
@@ -603,7 +603,7 @@ function onMove(e){
     const z=clamp(pinch.z0*d/pinch.d0,minZoom(),8);gBegin();cam.z=z;cam.x=cx-r.left-pinch.wx*z;cam.y=cy-r.top-pinch.wy*z;gApply(true);positionSbar();return;}
   if(!act||e.pointerId!==act.id)return;
   e.preventDefault();
-  if(act.type==='pan'){gBegin();const dx=e.clientX-act.lx,dy=e.clientY-act.ly,now=performance.now(),dt=Math.max(1,now-(act.lt||now));if(!canFlip())cam.x+=dx;cam.y+=dy;act.vx=.7*(act.vx||0)+.3*dx/dt;act.vy=.7*(act.vy||0)+.3*dy/dt;act.lt=now;act.lx=e.clientX;act.ly=e.clientY;gApply();positionSbar();return;}
+  if(act.type==='pan'){gBegin();const G=1.45,dx=(e.clientX-act.lx)*G,dy=(e.clientY-act.ly)*G,now=performance.now(),dt=Math.max(1,now-(act.lt||now));if(!canFlip())cam.x+=dx;cam.y+=dy;act.vx=.7*(act.vx||0)+.3*dx/dt;act.vy=.7*(act.vy||0)+.3*dy/dt;act.lt=now;act.lx=e.clientX;act.ly=e.clientY;gApply();positionSbar();return;}
   if(act.type==='handpan'){if(Math.hypot(e.clientX-act.sx,e.clientY-act.sy)>5)act.moved=true;if(act.moved){cam.x+=e.clientX-act.lx;cam.y+=e.clientY-act.ly;redrawFast();positionSbar();}act.lx=e.clientX;act.ly=e.clientY;return;}
   const evs=(e.getCoalescedEvents&&e.getCoalescedEvents())||[],list=evs.length?evs:[e],map=act.map,z=cam.z;
   for(const ev of list){
