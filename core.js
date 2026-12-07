@@ -139,7 +139,7 @@ function newDoc(o){
 
 /* ---------- 상태 (활성 패널 기준) ---------- */
 let doc=null,pi=0,cam={x:0,y:0,z:1},sel=[],undoS=[],redoS=[];
-let tool='pen',prevTool='pen',curLayer=1,cur=null,lasso=null,act=null,pinch=null,guides=[],lastPen=0,ta=null,editing=null,P=null,bg,fg,bctx,fctx;
+let tool='pen',prevTool='pen',curLayer=1,cur=null,lasso=null,act=null,pinch=null,guides=[],lastPen=0,penDown=false,ta=null,editing=null,P=null,bg,fg,bctx,fctx;
 let CD=null,clipboard=null;
 const panes=[],touches=new Map(),uiState={};
 const page=()=>doc.pages[pi],items=()=>doc.pages[pi].items;
@@ -551,14 +551,17 @@ function startInertia(vx,vy){
 }
 function cap(cv,e){try{cv.setPointerCapture(e.pointerId);}catch(_){}}
 function canFlip(){const p=page();return !!p&&!p.inf&&p.w*cam.z<=P.vw+3;}
+function penActive(){const dt=Date.now()-lastPen;return(penDown&&dt<10000)||dt<700;}
 function onDown(e,cv,pane,map,isZ){
+  if(e.pointerType==='touch'&&!isZ&&penActive())return;   // 손바닥: 아무 것도 건드리지 않고 무시
   activate(pane,true);cancelInertia();
-  if(e.pointerType==='pen')lastPen=Date.now();
+  if(e.pointerType==='pen'){lastPen=Date.now();penDown=true;touches.clear();if(pinch){pinch=null;gEnd();}}
   if(e.pointerType==='pen'&&!S.penSeen){S.penSeen=true;if(S.finger){S.finger=false;toast('펜 감지 — 손가락은 이동·확대·페이지 넘기기 전용');}saveSet();if(typeof updateUI==='function')updateUI();}
   if(ta)commitText();
   if(typeof hideMenus==='function')hideMenus();
   if(e.pointerType==='touch'&&!isZ){
-    if(Date.now()-lastPen<1200)return;
+    if(penActive())return;                       // 펜을 쓰는 중이거나 막 뗀 직후의 손바닥은 무시
+    if(!act&&!pinch)touches.clear();             // 제스처가 없는데 남아 있는 터치는 유실된 것
     touches.set(e.pointerId,[e.clientX,e.clientY]);
     if(touches.size>=2){act=null;cur=null;lasso=null;clearTimeout(holdT);const t=[...touches.values()],r=fg.getBoundingClientRect(),cx=(t[0][0]+t[1][0])/2,cy=(t[0][1]+t[1][1])/2;
       pinch={d0:Math.hypot(t[0][0]-t[1][0],t[0][1]-t[1][1])||1,z0:cam.z,wx:(cx-r.left-cam.x)/cam.z,wy:(cy-r.top-cam.y)/cam.z};e.preventDefault();redraw();return;}
@@ -602,6 +605,7 @@ function scheduleHold(){
     cur={...it,c:cur.c,w:Math.max(2,cur.w),fill:S.fill,ly:curLayer};act.snapped=true;act.snapK=r.kind==='ell'&&r.circle?'circle':r.kind;act.cen=r.c;redraw();if(navigator.vibrate)navigator.vibrate(8);},620);
 }
 function onMove(e){
+  if(e.pointerType==='pen')lastPen=Date.now();
   if(touches.has(e.pointerId))touches.set(e.pointerId,[e.clientX,e.clientY]);
   if(pinch){const t=[...touches.values()];if(t.length<2)return;const d=Math.hypot(t[0][0]-t[1][0],t[0][1]-t[1][1]),cx=(t[0][0]+t[1][0])/2,cy=(t[0][1]+t[1][1])/2,r=fg.getBoundingClientRect();
     const z=clamp(pinch.z0*d/pinch.d0,minZoom(),8);gBegin();cam.z=z;cam.x=cx-r.left-pinch.wx*z;cam.y=cy-r.top-pinch.wy*z;gApply();positionSbar();return;}
@@ -641,6 +645,7 @@ function onMove(e){
   redrawFast();positionSbar();
 }
 function onUp(e){
+  if(e.pointerType==='pen'){penDown=false;lastPen=Date.now();}
   touches.delete(e.pointerId);
   if(pinch){if(touches.size<2){pinch=null;gEnd();}positionSbar();if(typeof updateUI==='function')updateUI();return;}
   if(!act||e.pointerId!==act.id)return;
