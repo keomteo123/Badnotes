@@ -113,6 +113,14 @@ const S={pen:'fountain',penColor:'#111111',hiColor:'#ffe600',sizes:{},shape:'rec
 for(const k in PENS)S.sizes[k]=PENS[k].d;
 try{const s=JSON.parse(localStorage.getItem('bn-set')||'{}');for(const k in s)if(k==='sizes')Object.assign(S.sizes,s.sizes);else S[k]=s[k];}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('bn-set',JSON.stringify(S));}catch(e){}};
+// 펜마다 색을 따로 기억 (굿노트처럼): S.pc = {펜이름: 색}
+function setPen(k){
+  S.pc=S.pc||{};
+  if(S.pen!=='hi')S.pc[S.pen]=S.penColor;
+  S.pen=k;
+  if(k!=='hi'){if(S.pc[k])S.penColor=S.pc[k];else S.pc[k]=S.penColor;}
+  saveSet();
+}
 
 /* ---------- 저장소 ---------- */
 const DB={db:null,mem:new Map(),
@@ -677,7 +685,7 @@ function pickColor(e){
   const r=fg.getBoundingClientRect(),x=Math.round((e.clientX-r.left)*P.dpr),y=Math.round((e.clientY-r.top)*P.dpr);
   let d=fctx.getImageData(x,y,1,1).data;if(d[3]<30)d=bctx.getImageData(x,y,1,1).data;
   const h='#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('');
-  if(S.pen==='hi'&&prevTool==='pen')S.hiColor=h;else S.penColor=h;saveSet();toast('색상 추출: '+h);setTool(prevTool==='eye'?'pen':prevTool);
+  if(S.pen==='hi'&&prevTool==='pen')S.hiColor=h;else{S.penColor=h;if(prevTool==='pen'){S.pc=S.pc||{};S.pc[S.pen]=h;}}saveSet();toast('색상 추출: '+h);setTool(prevTool==='eye'?'pen':prevTool);
 }
 
 /* ---------- 텍스트 입력 ---------- */

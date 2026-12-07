@@ -35,7 +35,7 @@ async function hashPw(pw,salt){try{const b=await crypto.subtle.digest('SHA-256',
 const curColor=()=>tool==='pen'&&S.pen==='hi'?S.hiColor:S.penColor;
 function setColor(c){
   if(sel.length&&tool==='lasso'){pushUndo();sel.forEach(i=>{if(i.k!=='im')i.c=c;});changed();}
-  if(tool==='tape')S.tapeColor=c;else if(tool==='pen'&&S.pen==='hi')S.hiColor=c;else S.penColor=c;
+  if(tool==='tape')S.tapeColor=c;else if(tool==='pen'&&S.pen==='hi')S.hiColor=c;else{S.penColor=c;if(tool==='pen'){S.pc=S.pc||{};S.pc[S.pen]=c;}}
   saveSet();buildSub();
 }
 function colorGroup(s,list){
@@ -52,10 +52,10 @@ function buildSub(){
   if(!doc||doc.type==='tx'||$('ed').hidden){s.hidden=true;return;}s.hidden=false;
   let g=G(s);uBtn=B(g,ic('undo',22),'','실행 취소',undo);rBtn=B(g,ic('redo',22),'','다시 실행',redo);
   if(tool==='pen'){
-    g=G(s);for(const k in PENS)B(g,ic(k,22),'pk'+(S.pen===k?' on':''),PENS[k].n,()=>{S.pen=k;saveSet();buildSub();updateUI();});
+    g=G(s);for(const k in PENS)B(g,ic(k,22),'pk'+(S.pen===k?' on':''),PENS[k].n,()=>{setPen(k);buildSub();updateUI();});
     g=G(s);const P0=PENS[S.pen];slider(g,P0.min,P0.max,S.sizes[S.pen],v=>{S.sizes[S.pen]=v;saveSet();});
     colorGroup(s);
-    g=G(s);S.presets.forEach((pr,i)=>{const b=B(g,`<span style="color:${pr.c}">${ic(pr.pen,22)}</span>`,'','프리셋 (두 번 누르면 삭제)',()=>{S.pen=pr.pen;if(pr.pen==='hi')S.hiColor=pr.c;else S.penColor=pr.c;S.sizes[pr.pen]=pr.w;saveSet();buildSub();updateUI();});b.ondblclick=()=>{S.presets.splice(i,1);saveSet();buildSub();};});
+    g=G(s);S.presets.forEach((pr,i)=>{const b=B(g,`<span style="color:${pr.c}">${ic(pr.pen,22)}</span>`,'','프리셋 (두 번 누르면 삭제)',()=>{setPen(pr.pen);if(pr.pen==='hi')S.hiColor=pr.c;else{S.penColor=pr.c;S.pc[pr.pen]=pr.c;}S.sizes[pr.pen]=pr.w;saveSet();buildSub();updateUI();});b.ondblclick=()=>{S.presets.splice(i,1);saveSet();buildSub();};});
     B(g,ic('plus',18),'','현재 펜 설정을 프리셋으로 저장',()=>{if(S.presets.length>=8)S.presets.shift();S.presets.push({pen:S.pen,c:curColor(),w:S.sizes[S.pen]});saveSet();buildSub();toast('프리셋 저장');});
     g=G(s);B(g,ic('snap',20),S.snapShape?'on':'','펜을 멈추면 도형 자동 변환',function(){S.snapShape=!S.snapShape;saveSet();this.classList.toggle('on',S.snapShape);toast(S.snapShape?'도형 자동 변환 켬 (그린 뒤 멈추고 기다리기)':'도형 자동 변환 끔');});
     if(S.pen==='hi')B(g,ic('line',20),S.straightHi?'on':'','직선 보정',function(){S.straightHi=!S.straightHi;saveSet();this.classList.toggle('on',S.straightHi);});
@@ -105,7 +105,7 @@ function buildTools(){
   add('addp','addpage','페이지 추가',()=>addPage());add('split','split','화면 분할',()=>toggleSplit());
   add('share','share','내보내기',()=>popExport(TOOLBTN.share));add('more','more','메뉴',()=>popMore(TOOLBTN.more));
 }
-function popPens(){popup(TOOLBTN.pen,el=>{menuHead(el,'펜 종류');for(const k in PENS)menuItem(el,k,PENS[k].n,()=>{S.pen=k;saveSet();buildSub();updateUI();},S.pen===k?'on':'');});}
+function popPens(){popup(TOOLBTN.pen,el=>{menuHead(el,'펜 종류');for(const k in PENS)menuItem(el,k,PENS[k].n,()=>{setPen(k);buildSub();updateUI();},S.pen===k?'on':'');});}
 function updateUI(){
   if(!doc||$('ed').hidden)return;
   const tx=doc.type==='tx';
