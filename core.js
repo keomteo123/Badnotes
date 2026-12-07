@@ -100,6 +100,7 @@ const ICONS={
  pin:'M12 21v-7M8 14h8l-1-5 2-3H7l2 3z',
  sparkle:'M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z'
 };
+function icOut(n,col,s){s=s||22;const d=ICONS[n]||'';return `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="#fff" stroke-width="3.6"/><path d="${d}" stroke="${col}" stroke-width="1.8"/></svg>`;}
 function ic(n,s){s=s||22;return `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[n]||''}"/></svg>`;}
 
 /* ---------- 설정 ---------- */
@@ -108,7 +109,7 @@ const PENS={
  pencil:{n:'연필',d:2.6,min:1,max:10},marker:{n:'마커',d:9,min:3,max:30},callig:{n:'캘리그래피',d:6,min:2,max:24},
  crayon:{n:'크레용',d:9,min:3,max:30},water:{n:'수채붓',d:16,min:6,max:50},hi:{n:'형광펜',d:18,min:8,max:60}
 };
-const APP_VER='2026.12.07-c';
+const APP_VER='2026.12.07-d';
 const S={pen:'fountain',penColor:'#111111',hiColor:'#ffe600',sizes:{},shape:'rect',shapeW:3,fill:false,erMode:'stroke',erSize:26,erBack:false,
  textSize:24,bold:false,italic:false,al:0,tapeColor:'#ffd54f',lassoMode:'free',snapShape:true,straightHi:false,presets:[],finger:true,review:false,tpl:null,lastBackup:0,penSeen:false};
 for(const k in PENS)S.sizes[k]=PENS[k].d;
@@ -648,7 +649,7 @@ function onMove(e){
         if(act.snapK==='line'){let bx=x,by=y;const a0=cur.a,ang=Math.atan2(by-a0[1],bx-a0[0]),st=Math.PI/12,sn=Math.round(ang/st)*st;if(Math.abs(ang-sn)<.05){const d=Math.hypot(bx-a0[0],by-a0[1]);bx=a0[0]+d*Math.cos(sn);by=a0[1]+d*Math.sin(sn);}cur.b=[bx,by];}
         else if(act.snapK==='circle'&&act.cen){const r=Math.max(4,Math.hypot(x-act.cen[0],y-act.cen[1]));cur.a=[act.cen[0]-r,act.cen[1]-r];cur.b=[act.cen[0]+r,act.cen[1]+r];}
         break;}
-      const l=cur.p[cur.p.length-1];if(Math.hypot(x-l[0],y-l[1])>=.6/z){cur.p.push([x,y,pr]);if(Math.hypot(x-l[0],y-l[1])>2.5/z)scheduleHold();}break;}
+      const l=cur.p[cur.p.length-1];if(Math.hypot(x-l[0],y-l[1])>=.6/z){cur.p.push([x,y,pr]);if(!act.hp||Math.hypot(x-act.hp[0],y-act.hp[1])>4/z){act.hp=[x,y];scheduleHold();}}break;}
       case 'erase':eraseAt(x,y,act);break;
       case 'shape':{cur=Object.assign(shapeItem(S.shape,cur._a,[x,y]),{id:cur.id,_a:cur._a});break;}
       case 'tape':cur.b=[x,y];break;

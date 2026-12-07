@@ -53,7 +53,7 @@ function buildSub(){
   if(!doc||doc.type==='tx'||$('ed').hidden){s.hidden=true;return;}s.hidden=false;
   let g=G(s);uBtn=B(g,ic('undo',22),'','실행 취소',undo);rBtn=B(g,ic('redo',22),'','다시 실행',redo);
   if(tool==='pen'){
-    g=G(s);for(const k in PENS)B(g,`<span style="color:${penCol(k)}">${ic(k,22)}</span>`,'pk'+(S.pen===k?' on':''),PENS[k].n,()=>{setPen(k);buildSub();updateUI();});
+    g=G(s);for(const k in PENS)B(g,icOut(k,penCol(k),22),'pk'+(S.pen===k?' on':''),PENS[k].n,()=>{setPen(k);buildSub();updateUI();});
     g=G(s);const P0=PENS[S.pen];slider(g,P0.min,P0.max,S.sizes[S.pen],v=>{S.sizes[S.pen]=v;saveSet();});
     colorGroup(s);
     g=G(s);S.presets.forEach((pr,i)=>{const b=B(g,`<span style="color:${pr.c}">${ic(pr.pen,22)}</span>`,'','프리셋 (두 번 누르면 삭제)',()=>{setPen(pr.pen);if(pr.pen==='hi')S.hiColor=pr.c;else{S.penColor=pr.c;S.pc[pr.pen]=pr.c;}S.sizes[pr.pen]=pr.w;saveSet();buildSub();updateUI();});b.ondblclick=()=>{S.presets.splice(i,1);saveSet();buildSub();};});
