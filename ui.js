@@ -386,6 +386,28 @@ $('fBak').onchange=async e=>{
     renderLib();}
   catch(err){toast('올바른 백업 파일이 아니에요',3000);}
 };
+// 백업으로 교체 복원 (백업 내용이 항상 우선)
+function replaceFromBackup(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+  inp.onchange=async()=>{
+    const f=inp.files[0];if(!f)return;let j;
+    try{j=JSON.parse(await f.text());}catch(e){toast('올바른 백업 파일이 아니에요');return;}
+    const list=Array.isArray(j&&j.docs)?j.docs.filter(d=>d&&d.id):(j&&j.id&&j.pages?[j]:null);
+    if(!list||!list.length){toast('올바른 백업 파일이 아니에요');return;}
+    const real=(await DB.all()).filter(d=>d.type!=='element');
+    const b=modal(`<h3>백업으로 교체</h3><p style="opacity:.75;line-height:1.6;font-size:14px;margin:6px 0 14px">백업 파일에는 노트 ${list.length}개가 있고, 지금은 ${real.length}개가 있어요. 교체한 내용은 되돌릴 수 없으니 필요하면 먼저 전체 백업을 해 두세요.</p><div style="display:flex;flex-direction:column;gap:8px"><button class="pill pri" id="r1">겹치는 노트만 백업 내용으로 덮어쓰기</button><button class="pill red" id="r2">전부 교체 (백업에 없는 노트는 삭제)</button><button class="pill" id="r0">취소</button></div>`);
+    const apply=async del=>{
+      closeModal();toast('교체 중…',5000);
+      try{const ids=new Set(list.map(d=>d.id));
+        if(del)for(const d of real)if(!ids.has(d.id))await DB.del(d.id);
+        for(const d of list){ensureDoc(d);d.updated=Date.now();await DB.put(d);}
+        toast('교체를 마쳤어요');setTimeout(()=>location.reload(),700);}
+      catch(e){toast('교체 중 오류가 났어요');}
+    };
+    b.querySelector('#r1').onclick=()=>apply(false);b.querySelector('#r2').onclick=()=>apply(true);b.querySelector('#r0').onclick=closeModal;
+  };
+  inp.click();
+}
 // 주 1회 백업 알림
 async function backupNudge(){
   try{const docs=(await DB.all()).filter(d=>d.type!=='element'&&(d.type==='tx'?d.html:d.pages&&d.pages.some(p=>p.items.length||p.bg)));
@@ -574,7 +596,7 @@ function buildLibHead(){
   const q=document.createElement('input');q.id='lq';q.placeholder='검색 (제목·글·인식된 손글씨)';q.oninput=()=>{clearTimeout(q.t);q.t=setTimeout(renderLib,250);};h.appendChild(q);
   const nw=document.createElement('button');nw.className='pill pri';nw.innerHTML=ic('plus',18)+'새로 만들기';nw.onclick=()=>popup(nw,el=>{
     menuItem(el,'notebook','노트 · 화이트보드 · 문서 · 플래너',()=>askNew());menuItem(el,'folderplus','새 폴더',async()=>{const n=await askText('폴더 이름','새 폴더','만들기');if(n){await DB.put({id:uid(),type:'folder',title:n,color:Math.floor(Math.random()*COVERS.length),parent:libFolder,created:Date.now(),updated:Date.now()});renderLib();}});
-    menuItem(el,'doc','PDF 가져오기(문제집·교재)',()=>$('fPdf').click());menuItem(el,'upload','전체 백업 저장',()=>exportAll());menuItem(el,'upload','백업 파일 불러오기',()=>$('fBak').click());});h.appendChild(nw);
+    menuItem(el,'doc','PDF 가져오기(문제집·교재)',()=>$('fPdf').click());menuItem(el,'upload','전체 백업 저장',()=>exportAll());menuItem(el,'upload','백업 파일 불러오기',()=>$('fBak').click());menuItem(el,'upload','백업으로 교체',()=>replaceFromBackup());});h.appendChild(nw);
 }
 function askNew(){
   let type='nb',cv=0,land=false;

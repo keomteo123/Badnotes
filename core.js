@@ -446,6 +446,7 @@ function redrawFast(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(doc&&do
 function redrawAll(){for(const p of panes){if(!p.docId)continue;withPane(p,()=>{if(doc&&doc.type!=='tx')redraw();});}}
 function redraw(){
   if(!doc||doc.type==='tx'||!P)return;
+  if(P.gb){P.gb=null;bg.style.transform=fg.style.transform='';}
   const p=page(),dpr=P.dpr,vw=P.vw,vh=P.vh;
   // 배경
   bctx.setTransform(1,0,0,1,0,0);bctx.fillStyle=p.inf?'#fff':'#15181c';bctx.fillRect(0,0,bg.width,bg.height);
@@ -530,12 +531,28 @@ function bindInput(cv,pane,map,isZ){
     if(e.ctrlKey||e.metaKey)zoomAt(cam.z*(e.deltaY<0?1.1:1/1.1),e.clientX,e.clientY);
     else{cam.x-=e.deltaX;cam.y-=e.deltaY;redrawFast();positionSbar();}},{passive:false});
 }
-function zoomAt(z,cx,cy){z=clamp(z,minZoom(),8);const r=fg.getBoundingClientRect(),wx=(cx-r.left-cam.x)/cam.z,wy=(cy-r.top-cam.y)/cam.z;cam.z=z;cam.x=cx-r.left-wx*z;cam.y=cy-r.top-wy*z;redrawFast();positionSbar();if(typeof updateUI==='function')updateUI();}
+function zoomAt(z,cx,cy){z=clamp(z,minZoom(),8);const r=fg.getBoundingClientRect(),wx=(cx-r.left-cam.x)/cam.z,wy=(cy-r.top-cam.y)/cam.z;gBegin();cam.z=z;cam.x=cx-r.left-wx*z;cam.y=cy-r.top-wy*z;gApply();clearTimeout(P.gt);P.gt=setTimeout(()=>{if(P)gEnd();},140);positionSbar();if(typeof updateUI==='function')updateUI();}
 function zoomBy(f){const r=fg.getBoundingClientRect();zoomAt(cam.z*f,r.left+P.vw/2,r.top+P.vh/2);}
+/* 이동·확대 중에는 다시 그리지 않고 캔버스를 CSS 로 밀기만 한다 (손을 떼면 한 번만 그림) */
+let inertia=0;
+function gBegin(){if(P&&!P.gb)P.gb={x:cam.x,y:cam.y,z:cam.z};}
+function gApply(){if(!P)return;gBegin();const b=P.gb,s=cam.z/b.z,tx=cam.x-s*b.x,ty=cam.y-s*b.y;bg.style.transformOrigin=fg.style.transformOrigin='0 0';bg.style.transform=fg.style.transform=`translate(${tx}px,${ty}px) scale(${s})`;}
+function gEnd(){if(P&&P.gb){redraw();}}
+function cancelInertia(){if(inertia){cancelAnimationFrame(inertia);inertia=0;if(P)gEnd();}}
+function startInertia(vx,vy){
+  const pane=P;cancelInertia();let last=performance.now();
+  const step=t=>{const dt=Math.min(32,t-last);last=t;const k=Math.pow(.945,dt/16);vx*=k;vy*=k;
+    withPane(pane,()=>{const p=page();if(!canFlip())cam.x+=vx*dt;cam.y+=vy*dt;
+      if(p&&!p.inf){const top=-(p.h*cam.z-90),bot=P.vh-90;if(cam.y<top){cam.y=top;vy=0;}if(cam.y>bot){cam.y=bot;vy=0;}}
+      gApply();positionSbar();});
+    if(Math.hypot(vx,vy)<.025){inertia=0;withPane(pane,gEnd);return;}
+    inertia=requestAnimationFrame(step);};
+  inertia=requestAnimationFrame(step);
+}
 function cap(cv,e){try{cv.setPointerCapture(e.pointerId);}catch(_){}}
 function canFlip(){const p=page();return !!p&&!p.inf&&p.w*cam.z<=P.vw+3;}
 function onDown(e,cv,pane,map,isZ){
-  activate(pane,true);
+  activate(pane,true);cancelInertia();
   if(e.pointerType==='pen')lastPen=Date.now();
   if(e.pointerType==='pen'&&!S.penSeen){S.penSeen=true;if(S.finger){S.finger=false;toast('펜 감지 — 손가락은 이동·확대·페이지 넘기기 전용');}saveSet();if(typeof updateUI==='function')updateUI();}
   if(ta)commitText();
@@ -587,10 +604,10 @@ function scheduleHold(){
 function onMove(e){
   if(touches.has(e.pointerId))touches.set(e.pointerId,[e.clientX,e.clientY]);
   if(pinch){const t=[...touches.values()];if(t.length<2)return;const d=Math.hypot(t[0][0]-t[1][0],t[0][1]-t[1][1]),cx=(t[0][0]+t[1][0])/2,cy=(t[0][1]+t[1][1])/2,r=fg.getBoundingClientRect();
-    const z=clamp(pinch.z0*d/pinch.d0,minZoom(),8);cam.z=z;cam.x=cx-r.left-pinch.wx*z;cam.y=cy-r.top-pinch.wy*z;redrawFast();positionSbar();return;}
+    const z=clamp(pinch.z0*d/pinch.d0,minZoom(),8);gBegin();cam.z=z;cam.x=cx-r.left-pinch.wx*z;cam.y=cy-r.top-pinch.wy*z;gApply();positionSbar();return;}
   if(!act||e.pointerId!==act.id)return;
   e.preventDefault();
-  if(act.type==='pan'){if(!canFlip())cam.x+=e.clientX-act.lx;cam.y+=e.clientY-act.ly;act.lx=e.clientX;act.ly=e.clientY;redrawFast();positionSbar();return;}
+  if(act.type==='pan'){gBegin();const dx=e.clientX-act.lx,dy=e.clientY-act.ly,now=performance.now(),dt=Math.max(1,now-(act.lt||now));if(!canFlip())cam.x+=dx;cam.y+=dy;act.vx=.7*(act.vx||0)+.3*dx/dt;act.vy=.7*(act.vy||0)+.3*dy/dt;act.lt=now;act.lx=e.clientX;act.ly=e.clientY;gApply();positionSbar();return;}
   if(act.type==='handpan'){if(Math.hypot(e.clientX-act.sx,e.clientY-act.sy)>5)act.moved=true;if(act.moved){cam.x+=e.clientX-act.lx;cam.y+=e.clientY-act.ly;redrawFast();positionSbar();}act.lx=e.clientX;act.ly=e.clientY;return;}
   const evs=(e.getCoalescedEvents&&e.getCoalescedEvents())||[],list=evs.length?evs:[e],map=act.map,z=cam.z;
   for(const ev of list){
@@ -625,11 +642,13 @@ function onMove(e){
 }
 function onUp(e){
   touches.delete(e.pointerId);
-  if(pinch){if(touches.size<2)pinch=null;positionSbar();if(typeof updateUI==='function')updateUI();return;}
+  if(pinch){if(touches.size<2){pinch=null;gEnd();}positionSbar();if(typeof updateUI==='function')updateUI();return;}
   if(!act||e.pointerId!==act.id)return;
   clearTimeout(holdT);
   const a=act;act=null;guides=[];let dirty=false;
-  if(a.type==='pan'){const dx=e.clientX-a.sx,dy=e.clientY-a.sy;if(canFlip()&&Date.now()-a.t0<700&&Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6){const n=pi+(dx<0?1:-1);if(n>=0&&n<doc.pages.length)goPage(n);else toast(dx<0?'마지막 페이지예요':'첫 페이지예요');}return;}
+  if(a.type==='pan'){const dx=e.clientX-a.sx,dy=e.clientY-a.sy;
+    if(canFlip()&&Date.now()-a.t0<700&&Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6){const n=pi+(dx<0?1:-1);if(n>=0&&n<doc.pages.length)goPage(n);else{toast(dx<0?'마지막 페이지예요':'첫 페이지예요');gEnd();}return;}
+    const idle=performance.now()-(a.lt||0);if(idle<90&&Math.hypot(a.vx||0,a.vy||0)>.25)startInertia(canFlip()?0:a.vx,a.vy);else gEnd();return;}
   if(a.type==='draw'&&cur){
     if(!a.snapped&&S.pen!=='hi'&&isScribble(cur.p)){ // 낙서 지우기 제스처
       const pts=cur.p,del=items().filter(i=>selectable(i)&&!i.lk&&pts.some((q,k)=>k%2===0&&hit(i,q[0],q[1],6/cam.z)));
