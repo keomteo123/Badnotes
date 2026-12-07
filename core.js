@@ -542,7 +542,7 @@ function gEnd(){if(P&&P.gb){redraw();}}
 function cancelInertia(){if(inertia){cancelAnimationFrame(inertia);inertia=0;if(P)gEnd();}}
 function startInertia(vx,vy){
   const pane=P;cancelInertia();let last=performance.now();
-  const step=t=>{const dt=Math.min(32,t-last);last=t;const k=Math.pow(.925,dt/16);vx*=k;vy*=k;
+  const step=t=>{const dt=Math.min(32,t-last);last=t;const k=Math.pow(.91,dt/16);vx*=k;vy*=k;
     withPane(pane,()=>{const p=page();if(!canFlip())cam.x+=vx*dt;cam.y+=vy*dt;
       if(p&&!p.inf){const top=-(p.h*cam.z-90),bot=P.vh-90;if(cam.y<top){cam.y=top;vy=0;}if(cam.y>bot){cam.y=bot;vy=0;}}
       gApply();positionSbar();});
@@ -654,7 +654,7 @@ function onUp(e){
   const a=act;act=null;guides=[];let dirty=false;
   if(a.type==='pan'){const dx=e.clientX-a.sx,dy=e.clientY-a.sy;
     if(canFlip()&&Date.now()-a.t0<700&&Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6){const n=pi+(dx<0?1:-1);if(n>=0&&n<doc.pages.length)goPage(n);else{toast(dx<0?'마지막 페이지예요':'첫 페이지예요');gEnd();}return;}
-    const idle=performance.now()-(a.lt||0);if(idle<90&&Math.hypot(a.vx||0,a.vy||0)>.25)startInertia(canFlip()?0:a.vx,a.vy);else gEnd();return;}
+    const idle=performance.now()-(a.lt||0);if(idle<90&&Math.hypot(a.vx||0,a.vy||0)>.25)startInertia(canFlip()?0:a.vx*.6,a.vy*.6);else gEnd();return;}
   if(a.type==='draw'&&cur){
     if(!a.snapped&&S.pen!=='hi'&&isScribble(cur.p)){ // 낙서 지우기 제스처
       const pts=cur.p,del=items().filter(i=>selectable(i)&&!i.lk&&pts.some((q,k)=>k%2===0&&hit(i,q[0],q[1],6/cam.z)));
