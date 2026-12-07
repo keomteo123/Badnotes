@@ -151,3 +151,5 @@ textarea.ti{position:absolute;border:1.5px solid #6c8cff;background:#fff0;resize
 #tools,#sub{scrollbar-width:none}#tools::-webkit-scrollbar,#sub::-webkit-scrollbar{display:none}
 #sub{flex-wrap:nowrap}#sub>*{flex:none}
 .logo img{width:36px;height:36px;border-radius:9px}
+
+.vp canvas{will-change:transform;backface-visibility:hidden}
